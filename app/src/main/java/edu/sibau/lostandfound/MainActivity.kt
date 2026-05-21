@@ -1,0 +1,28 @@
+package edu.sibau.lostandfound
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.Composable
+import edu.sibau.lostandfound.data.firebase.FirebaseService
+import edu.sibau.lostandfound.ui.navigation.AppNavigation
+import edu.sibau.lostandfound.ui.theme.LostAndFoundTheme
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        FirebaseService.initialize(this)
+        enableEdgeToEdge()
+        setContent {
+            LostAndFoundApp()
+        }
+    }
+}
+
+@Composable
+fun LostAndFoundApp() {
+    LostAndFoundTheme {
+        AppNavigation()
+    }
+}

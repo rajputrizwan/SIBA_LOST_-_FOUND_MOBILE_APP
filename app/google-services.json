@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "7359059796",
+    "project_id": "lostandfoundsibau",
+    "storage_bucket": "lostandfoundsibau.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:7359059796:android:42b5b2b07db3b8d06a5ac1",
+        "android_client_info": {
+          "package_name": "edu.sibau.lostandfound"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAnALZGSyakExbpeiuuitIktuPGG0elKjw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
