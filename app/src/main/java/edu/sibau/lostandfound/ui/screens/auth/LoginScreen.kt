@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -44,7 +45,9 @@ fun LoginScreen(
     authViewModel: AuthViewModel,
     onLoginSuccess: () -> Unit,
     onRegisterClick: () -> Unit,
-    onForgotPasswordClick: () -> Unit
+    onForgotPasswordClick: () -> Unit,
+    registrationSuccessMessage: String? = null,
+    onRegistrationSuccessMessageShown: () -> Unit = {}
 ) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -64,6 +67,19 @@ fun LoginScreen(
 
     if (isLoading) {
         LoadingDialog("Signing in")
+    }
+
+    if (registrationSuccessMessage != null) {
+        AlertDialog(
+            onDismissRequest = onRegistrationSuccessMessageShown,
+            title = { Text("Check your email") },
+            text = { Text(registrationSuccessMessage) },
+            confirmButton = {
+                TextButton(onClick = onRegistrationSuccessMessageShown) {
+                    Text("OK")
+                }
+            }
+        )
     }
 
     Column(

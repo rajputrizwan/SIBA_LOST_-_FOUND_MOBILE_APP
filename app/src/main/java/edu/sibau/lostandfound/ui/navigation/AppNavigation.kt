@@ -44,6 +44,7 @@ fun AppNavigation(
     val authReady by authViewModel.authReadyState.collectAsState()
     val currentUserId = currentUser?.userId?.takeIf { it.isNotBlank() } ?: authUserId
     var postsRefreshVersion by remember { mutableStateOf(0) }
+    var registrationSuccessMessage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         authViewModel.checkAuth()
@@ -89,13 +90,22 @@ fun AppNavigation(
                 authViewModel = authViewModel,
                 onLoginSuccess = ::navigateAfterAuth,
                 onRegisterClick = { navController.navigate(Routes.REGISTER) },
-                onForgotPasswordClick = { navController.navigate(Routes.FORGOT_PASSWORD) }
+                onForgotPasswordClick = { navController.navigate(Routes.FORGOT_PASSWORD) },
+                registrationSuccessMessage = registrationSuccessMessage,
+                onRegistrationSuccessMessageShown = { registrationSuccessMessage = null }
             )
         }
         composable(Routes.REGISTER) {
             RegisterScreen(
                 authViewModel = authViewModel,
-                onRegisterSuccess = ::navigateAfterAuth,
+                onRegisterSuccess = {
+                    registrationSuccessMessage =
+                        "A verification email has been sent. Please verify your email before logging in."
+                    navController.navigate(Routes.LOGIN) {
+                        popUpTo(Routes.REGISTER) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
                 onLoginClick = { navController.popBackStack() }
             )
         }

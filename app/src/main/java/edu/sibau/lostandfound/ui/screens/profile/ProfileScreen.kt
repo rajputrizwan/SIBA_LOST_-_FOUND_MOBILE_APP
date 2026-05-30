@@ -126,7 +126,11 @@ fun ProfileScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     ProfileRow("Phone", user?.phoneNumber.orEmpty())
-                    ProfileRow("Department", user?.department.orEmpty())
+                    ProfileRow("CMS ID", user?.cmsId.orEmpty())
+                    ProfileRow("Campus", user?.campus.orEmpty())
+                    ProfileRow("Degree", user?.degree.orEmpty().ifBlank { user?.degreeProgram.orEmpty() })
+                    ProfileRow("Program", user?.program.orEmpty().ifBlank { user?.department.orEmpty() })
+                    ProfileRow("Specialization", user?.specialization.orEmpty())
                     ProfileRow("Semester", user?.semester.orEmpty())
                     ProfileRow("Role", user?.role.orEmpty())
                 }

@@ -33,7 +33,10 @@ class AuthViewModel(
     val authReadyState: StateFlow<Boolean> = _authReady.asStateFlow()
 
     private val authStateListener = FirebaseAuth.AuthStateListener { auth ->
-        val userId = auth.currentUser?.uid.orEmpty()
+        val userId = auth.currentUser
+            ?.takeIf { it.isEmailVerified }
+            ?.uid
+            .orEmpty()
         _currentUserId.value = userId
         _authReady.value = true
         if (userId.isBlank()) {
@@ -95,8 +98,13 @@ class AuthViewModel(
         fullName: String,
         email: String,
         password: String,
+        confirmPassword: String,
+        cmsId: String,
         phoneNumber: String,
-        department: String,
+        campus: String,
+        degree: String,
+        program: String,
+        specialization: String,
         semester: String,
         role: String = Constants.ROLE_STUDENT
     ) {
@@ -106,14 +114,19 @@ class AuthViewModel(
                 fullName = fullName,
                 email = email,
                 password = password,
+                confirmPassword = confirmPassword,
+                cmsId = cmsId,
                 phoneNumber = phoneNumber,
-                department = department,
+                campus = campus,
+                degree = degree,
+                program = program,
+                specialization = specialization,
                 semester = semester,
                 role = role
             )) {
                 is Resource.Success -> {
-                    _currentUser.value = result.data
-                    _currentUserId.value = result.data.userId
+                    _currentUser.value = null
+                    _currentUserId.value = ""
                     _authState.value = Resource.Success(result.data)
                 }
                 is Resource.Error -> _authState.value = result

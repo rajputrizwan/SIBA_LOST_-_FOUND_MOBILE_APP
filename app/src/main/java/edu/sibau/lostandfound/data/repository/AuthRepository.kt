@@ -13,37 +13,69 @@ class AuthRepository(
 ) {
     fun isLoggedIn(): Boolean {
         if (!FirebaseService.isConfigured()) return false
-        return runCatching { FirebaseService.auth.currentUser != null }.getOrDefault(false)
+        return runCatching {
+            val user = FirebaseService.auth.currentUser
+            if (user != null && !user.isEmailVerified) {
+                FirebaseService.auth.signOut()
+                false
+            } else {
+                user != null
+            }
+        }.getOrDefault(false)
     }
 
     fun currentUserId(): String? {
         if (!FirebaseService.isConfigured()) return null
-        return runCatching { FirebaseService.auth.currentUser?.uid }.getOrNull()
+        return runCatching {
+            val user = FirebaseService.auth.currentUser
+            if (user != null && !user.isEmailVerified) {
+                FirebaseService.auth.signOut()
+                null
+            } else {
+                user?.uid
+            }
+        }.getOrNull()
     }
 
     suspend fun registerUser(
         fullName: String,
         email: String,
         password: String,
+        confirmPassword: String,
+        cmsId: String,
         phoneNumber: String,
-        department: String,
+        campus: String,
+        degree: String,
+        program: String,
+        specialization: String,
         semester: String,
         role: String = Constants.ROLE_STUDENT
     ): Resource<UserModel> {
         val cleanEmail = email.trim().lowercase()
+        val cleanCmsId = cmsId.trim()
+        val cleanCampus = campus.trim()
+        val cleanDegree = degree.trim()
+        val cleanProgram = program.trim()
+        val cleanSpecialization = specialization.trim()
 
         if (fullName.isBlank()) return Resource.Error("Enter your full name.")
         if (cleanEmail.isBlank()) return Resource.Error("Enter your university email.")
         if (!ValidationUtils.isValidEmail(cleanEmail)) {
             return Resource.Error("Use your Sukkur IBA email ending with @iba-suk.edu.pk.")
         }
+        if (password.isBlank()) return Resource.Error("Enter your password.")
+        if (confirmPassword.isBlank()) return Resource.Error("Confirm your password.")
+        if (password != confirmPassword) return Resource.Error("Passwords do not match.")
         if (!ValidationUtils.isValidPassword(password)) {
             return Resource.Error("Password must be at least 6 characters.")
         }
+        if (cleanCmsId.isBlank()) return Resource.Error("Please enter your CMS ID.")
         if (!ValidationUtils.isValidPhone(phoneNumber)) {
             return Resource.Error("Enter a valid phone number.")
         }
-        if (department.isBlank()) return Resource.Error("Enter your department.")
+        if (cleanCampus.isBlank()) return Resource.Error("Select your campus.")
+        if (cleanDegree.isBlank()) return Resource.Error("Select your degree.")
+        if (cleanProgram.isBlank()) return Resource.Error("Select your program.")
         if (semester.isBlank()) return Resource.Error("Enter your semester or designation.")
         if (!FirebaseService.isConfigured()) return Resource.Error(FirebaseService.unavailableMessage())
 
@@ -51,23 +83,50 @@ class AuthRepository(
             val result = FirebaseService.auth
                 .createUserWithEmailAndPassword(cleanEmail, password)
                 .await()
-            val userId = result.user?.uid ?: return Resource.Error("Registration failed")
+            val authUser = result.user ?: return Resource.Error("Registration failed")
+            val userId = authUser.uid
             val user = UserModel(
                 userId = userId,
                 fullName = fullName.trim(),
                 email = cleanEmail,
+                cmsId = cleanCmsId,
                 phoneNumber = phoneNumber.trim(),
-                department = department.trim(),
+                campus = cleanCampus,
+                degree = cleanDegree,
+                program = cleanProgram,
+                specialization = cleanSpecialization,
+                department = cleanProgram,
+                degreeProgram = formatDegreeProgram(cleanDegree, cleanProgram, cleanSpecialization),
                 semester = semester.trim(),
                 role = role
             )
 
+            try {
+                authUser.sendEmailVerification().await()
+            } catch (exception: Exception) {
+                runCatching { authUser.delete().await() }
+                runCatching { FirebaseService.auth.signOut() }
+                return Resource.Error(verificationEmailMessage(exception))
+            }
+
             when (val profileResult = userRepository.createUser(user)) {
-                is Resource.Success -> Resource.Success(profileResult.data)
-                is Resource.Error -> profileResult
-                Resource.Loading -> Resource.Error("Registration is still loading")
+                is Resource.Success -> {
+                    FirebaseService.auth.signOut()
+                    Resource.Success(profileResult.data)
+                }
+                is Resource.Error -> {
+                    runCatching { authUser.delete().await() }
+                    runCatching { FirebaseService.auth.signOut() }
+                    profileResult
+                }
+                Resource.Loading -> {
+                    runCatching { authUser.delete().await() }
+                    runCatching { FirebaseService.auth.signOut() }
+                    Resource.Error("Registration is still loading")
+                }
             }
         } catch (exception: Exception) {
+            runCatching { FirebaseService.auth.signOut() }
             Resource.Error(registerErrorMessage(exception))
         }
     }
@@ -86,7 +145,14 @@ class AuthRepository(
             val result = FirebaseService.auth
                 .signInWithEmailAndPassword(cleanEmail, password)
                 .await()
-            val userId = result.user?.uid ?: return Resource.Error("Login failed")
+            val authUser = result.user ?: return Resource.Error("Login failed")
+            authUser.reload().await()
+            val refreshedUser = FirebaseService.auth.currentUser ?: authUser
+            if (!refreshedUser.isEmailVerified) {
+                FirebaseService.auth.signOut()
+                return Resource.Error("Please verify your email before logging in.")
+            }
+            val userId = refreshedUser.uid
             userRepository.getUser(userId)
         } catch (exception: Exception) {
             Resource.Error(loginErrorMessage(exception))
@@ -169,6 +235,17 @@ class AuthRepository(
         }
     }
 
+    private fun verificationEmailMessage(exception: Exception): String {
+        return when ((exception as? FirebaseAuthException)?.errorCode) {
+            "ERROR_TOO_MANY_REQUESTS" -> "Too many verification email requests. Please wait a few minutes and try again."
+            "ERROR_NETWORK_REQUEST_FAILED" -> "Verification email failed to send. Check your internet connection and try again."
+            else -> fallbackAuthMessage(
+                exception = exception,
+                fallback = "Verification email failed to send. Please try again."
+            )
+        }
+    }
+
     private fun fallbackAuthMessage(exception: Exception, fallback: String): String {
         val message = exception.localizedMessage.orEmpty()
         return when {
@@ -185,5 +262,10 @@ class AuthRepository(
                 "Choose a stronger password with at least 6 characters."
             else -> fallback
         }
+    }
+
+    private fun formatDegreeProgram(degree: String, program: String, specialization: String): String {
+        val base = "$degree $program".trim()
+        return if (specialization.isBlank()) base else "$base - $specialization"
     }
 }

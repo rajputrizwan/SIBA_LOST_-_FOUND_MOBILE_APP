@@ -67,8 +67,12 @@ fun EditProfileScreen(
     val loadedUser = profileState.data ?: currentUser
     var initialized by remember { mutableStateOf(false) }
     var fullName by remember { mutableStateOf("") }
+    var cmsId by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
-    var department by remember { mutableStateOf("") }
+    var campus by remember { mutableStateOf("") }
+    var degree by remember { mutableStateOf("") }
+    var program by remember { mutableStateOf("") }
+    var specialization by remember { mutableStateOf("") }
     var semester by remember { mutableStateOf("") }
     var profileImageUri by remember { mutableStateOf<Uri?>(null) }
     val isSaving = operationState is Resource.Loading
@@ -86,8 +90,12 @@ fun EditProfileScreen(
         val user = loadedUser
         if (user != null && !initialized) {
             fullName = user.fullName
+            cmsId = user.cmsId
             phone = user.phoneNumber
-            department = user.department
+            campus = user.campus
+            degree = user.degree.ifBlank { user.degreeProgram }
+            program = user.program.ifBlank { user.department }
+            specialization = user.specialization
             semester = user.semester
             initialized = true
         }
@@ -155,6 +163,7 @@ fun EditProfileScreen(
                 modifier = Modifier.fillMaxWidth(),
                 keyboardType = KeyboardType.Phone
             )
+            CustomTextField(cmsId, { cmsId = it }, "CMS ID", modifier = Modifier.fillMaxWidth())
             OutlinedTextField(
                 value = loadedUser?.email.orEmpty(),
                 onValueChange = {},
@@ -162,7 +171,25 @@ fun EditProfileScreen(
                 modifier = Modifier.fillMaxWidth(),
                 enabled = false
             )
-            CustomTextField(department, { department = it }, "Department", modifier = Modifier.fillMaxWidth())
+            CustomTextField(campus, { campus = it }, "Campus", modifier = Modifier.fillMaxWidth())
+            CustomTextField(
+                degree,
+                { degree = it },
+                "Degree",
+                modifier = Modifier.fillMaxWidth()
+            )
+            CustomTextField(
+                program,
+                { program = it },
+                "Program",
+                modifier = Modifier.fillMaxWidth()
+            )
+            CustomTextField(
+                specialization,
+                { specialization = it },
+                "Specialization",
+                modifier = Modifier.fillMaxWidth()
+            )
             CustomTextField(
                 semester,
                 { semester = it },
@@ -172,13 +199,22 @@ fun EditProfileScreen(
             Button(
                 onClick = {
                     val user = loadedUser ?: return@Button
+                    val cleanDegree = degree.trim()
+                    val cleanProgram = program.trim()
+                    val cleanSpecialization = specialization.trim()
                     profileViewModel.updateProfile(
                         UserModel(
                             userId = user.userId,
                             fullName = fullName.trim(),
                             email = user.email,
+                            cmsId = cmsId.trim(),
                             phoneNumber = phone.trim(),
-                            department = department.trim(),
+                            campus = campus.trim(),
+                            degree = cleanDegree,
+                            program = cleanProgram,
+                            specialization = cleanSpecialization,
+                            department = cleanProgram,
+                            degreeProgram = formatDegreeProgram(cleanDegree, cleanProgram, cleanSpecialization),
                             semester = semester.trim(),
                             role = user.role,
                             profileImageUrl = user.profileImageUrl,
@@ -194,6 +230,11 @@ fun EditProfileScreen(
             }
         }
     }
+}
+
+private fun formatDegreeProgram(degree: String, program: String, specialization: String): String {
+    val base = "$degree $program".trim()
+    return if (specialization.isBlank()) base else "$base - $specialization"
 }
 
 @Composable
